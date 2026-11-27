@@ -6,6 +6,12 @@ import org.bukkit.block.*;
 import org.bukkit.command.*;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.inventory.*;
@@ -27,7 +33,7 @@ public final class Enchants extends JavaPlugin implements Listener, TabExecutor 
     private final Set<UUID> mining = new HashSet<>(), launching = new HashSet<>();
     private final Map<UUID,Long> cooldowns = new HashMap<>();
     private File cooldownFile;
-    private static final List<String> IDS = List.of("saltodevuelo", "3x3");
+    private static final List<String> IDS = List.of("saltodevuelo", "3x3", "golpehelado", "decapitador");
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
     private NamespacedKey key(String s){return new NamespacedKey(this,s);}
     private String cfg(String p){return getConfig().getString(p, "");}
@@ -39,13 +45,13 @@ public final class Enchants extends JavaPlugin implements Listener, TabExecutor 
     private void put(ItemMeta m,String k,int n){m.getPersistentDataContainer().set(key(k),PersistentDataType.INTEGER,n);}
     private void put(ItemMeta m,String k,String s){m.getPersistentDataContainer().set(key(k),PersistentDataType.STRING,s);}
     private String path(String id){return "enchants."+id+".";}
-    private int max(String id){return id.equals("3x3")?4:3;}
+    private int max(String id){return id.equals("3x3")||id.equals("decapitador")?4:3;}
     private boolean enabled(String id){return getConfig().getBoolean(path(id)+"enabled");}
-    private boolean compatible(ItemStack i,String id){return i!=null && (id.equals("3x3")?i.getType().name().endsWith("_PICKAXE"):i.getType()==Material.ELYTRA);}
+    private boolean compatible(ItemStack i,String id){return i!=null && switch(id){case "3x3" -> i.getType().name().endsWith("_PICKAXE"); case "saltodevuelo" -> i.getType()==Material.ELYTRA; case "golpehelado", "decapitador" -> i.getType().name().endsWith("_SWORD"); default -> false;};}
     private boolean scrollTarget(ItemStack i){if(i==null||i.getAmount()!=1)return false; String t=i.getType().name();return t.matches(".*_(PICKAXE|AXE|SHOVEL|HOE|SWORD|HELMET|CHESTPLATE|LEGGINGS|BOOTS)")||Set.of("ELYTRA","BOW","CROSSBOW","TRIDENT","MACE","SHIELD","FISHING_ROD","SHEARS").contains(t);}
     private String roman(int n){return List.of("","I","II","III","IV").get(n);}
-    private String fmt(String s,String id,int level,double a,double b,double c){String p=path(id), l=p+"levels."+level+".";return s.replace("{enchant}",cfg(p+"name")).replace("{roman}",roman(level)).replace("{description}",cfg(p+"description")).replace("{target}",cfg(p+"target")).replace("{height}",cfg(l+"height")).replace("{cooldown}",cfg(l+"cooldown")).replace("{chance}",cfg(l+"chance")).replace("{success}",pct(a)).replace("{failure}",pct(b)).replace("{destroy}",pct(c)).replace("{detail}",fmtDetail(id,level));}
-    private String fmtDetail(String id,int n){String p=path(id),l=p+"levels."+n+".";return cfg(p+"detail").replace("{height}",cfg(l+"height")).replace("{cooldown}",cfg(l+"cooldown")).replace("{chance}",cfg(l+"chance"));}
+    private String fmt(String s,String id,int level,double a,double b,double c){String p=path(id), l=p+"levels."+level+".";return s.replace("{enchant}",cfg(p+"name")).replace("{roman}",roman(level)).replace("{description}",cfg(p+"description")).replace("{target}",cfg(p+"target")).replace("{height}",cfg(l+"height")).replace("{cooldown}",cfg(l+"cooldown")).replace("{duration}",cfg(l+"duration")).replace("{damage}",cfg(l+"damage")).replace("{chance}",cfg(l+"chance")).replace("{success}",pct(a)).replace("{failure}",pct(b)).replace("{destroy}",pct(c)).replace("{detail}",fmtDetail(id,level));}
+    private String fmtDetail(String id,int n){String p=path(id),l=p+"levels."+n+".";return cfg(p+"detail").replace("{height}",cfg(l+"height")).replace("{cooldown}",cfg(l+"cooldown")).replace("{duration}",cfg(l+"duration")).replace("{damage}",cfg(l+"damage")).replace("{chance}",cfg(l+"chance"));}
     private String pct(double n){return java.math.BigDecimal.valueOf(n).stripTrailingZeros().toPlainString();}
     private double prob(ItemStack i,String k){return i.getItemMeta().getPersistentDataContainer().getOrDefault(key(k),PersistentDataType.DOUBLE,0d);}
     private boolean valid(double a,double b,double c){return Double.isFinite(a)&&Double.isFinite(b)&&Double.isFinite(c)&&a>=0&&b>=0&&c>=0&&Math.abs(a+b+c-100)<0.0000001;}
@@ -54,9 +60,9 @@ public final class Enchants extends JavaPlugin implements Listener, TabExecutor 
     private ItemStack scroll(){ItemStack i=material("scroll.material",Material.PAPER);ItemMeta m=i.getItemMeta();put(m,"kind","scroll");m.displayName(component(cfg("scroll.name")));m.lore(getConfig().getStringList("scroll.lore").stream().map(this::component).toList());m.setEnchantmentGlintOverride(getConfig().getBoolean("scroll.glow"));i.setItemMeta(m);return i;}
     // Store our own lore lines so upgrades do not overwrite lore belonging to other plugins.
     private void refresh(ItemStack i,ItemMeta m){List<Component> lore=m.lore()==null?new ArrayList<>():new ArrayList<>(m.lore());String old=m.getPersistentDataContainer().getOrDefault(key("own_lore"),PersistentDataType.STRING,"");if(!old.isEmpty())for(String line:old.split("\n",-1)){int pos=lore.lastIndexOf(component(line));if(pos>=0)lore.remove(pos);}List<String> lines=new ArrayList<>();for(String id:IDS){int n=m.getPersistentDataContainer().getOrDefault(key("enchant_"+id),PersistentDataType.INTEGER,0);if(n>0&&n<=max(id))lines.add(fmt(cfg(path(id)+"applied-lore"),id,n,0,0,0));}if(m.getPersistentDataContainer().has(key("shield"),PersistentDataType.INTEGER))lines.add(cfg("scroll.applied-lore"));for(String l:lines)lore.add(component(l));put(m,"own_lore",String.join("\n",lines));m.lore(lore);i.setItemMeta(m);}
-    @Override public void onEnable(){saveDefaultConfig();cooldownFile=new File(getDataFolder(),"cooldowns.yml");YamlConfiguration y=YamlConfiguration.loadConfiguration(cooldownFile);for(String k:y.getKeys(false))try{long t=y.getLong(k);if(t>System.currentTimeMillis())cooldowns.put(UUID.fromString(k),t);}catch(IllegalArgumentException ignored){}getServer().getPluginManager().registerEvents(this,this);Objects.requireNonNull(getCommand("enchants")).setExecutor(this);getCommand("enchants").setTabCompleter(this);getServer().getScheduler().runTaskTimer(this,()->{long now=System.currentTimeMillis();Iterator<Map.Entry<UUID,Long>> it=cooldowns.entrySet().iterator();while(it.hasNext()){var e=it.next();if(e.getValue()>now)continue;Player p=Bukkit.getPlayer(e.getKey());if(p!=null&&getConfig().getBoolean(path("saltodevuelo")+"ready-notice"))p.sendActionBar(component(cfg("messages.ready")));it.remove();}},20,20);}
+    @Override public void onEnable(){saveDefaultConfig();mergeNewDefaults();getServer().getScheduler().runTaskTimer(this,this::tickFrost,1,1);cooldownFile=new File(getDataFolder(),"cooldowns.yml");YamlConfiguration y=YamlConfiguration.loadConfiguration(cooldownFile);for(String k:y.getKeys(false))try{long t=y.getLong(k);if(t>System.currentTimeMillis())cooldowns.put(UUID.fromString(k),t);}catch(IllegalArgumentException ignored){}getServer().getPluginManager().registerEvents(this,this);Objects.requireNonNull(getCommand("enchants")).setExecutor(this);getCommand("enchants").setTabCompleter(this);getServer().getScheduler().runTaskTimer(this,()->{long now=System.currentTimeMillis();Iterator<Map.Entry<UUID,Long>> it=cooldowns.entrySet().iterator();while(it.hasNext()){var e=it.next();if(e.getValue()>now)continue;Player p=Bukkit.getPlayer(e.getKey());if(p!=null&&getConfig().getBoolean(path("saltodevuelo")+"ready-notice"))p.sendActionBar(component(cfg("messages.ready")));it.remove();}},20,20);}
     private void saveCooldowns(){YamlConfiguration y=new YamlConfiguration();cooldowns.forEach((id,t)->y.set(id.toString(),t));try{y.save(cooldownFile);}catch(Exception ex){getLogger().warning("No se pudo guardar cooldowns: "+ex.getMessage());}}
-    @Override public void onDisable(){saveCooldowns();}
+    @Override public void onDisable(){frost.clear();saveCooldowns();}
     @EventHandler public void hide(PlayerCommandSendEvent e){if(!e.getPlayer().isOp())e.getCommands().removeIf(s->s.equalsIgnoreCase("enchants")||s.equalsIgnoreCase("bastionmcenchants:enchants"));}
     private void consume(InventoryClickEvent e,ItemStack cursor){ItemStack next=cursor.clone();next.setAmount(cursor.getAmount()-1);e.getView().setCursor(next.getAmount()==0?null:next);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void apply(InventoryClickEvent e){if(!(e.getWhoClicked() instanceof Player p)||e.getClickedInventory()!=p.getInventory()||e.getView().getType()!=InventoryType.CRAFTING||!(e.getClick()==ClickType.LEFT||e.getClick()==ClickType.RIGHT))return;ItemStack cursor=e.getCursor(),i=e.getCurrentItem();String kind=str(cursor,"kind");if(!kind.equals("book")&&!kind.equals("scroll"))return;if(i==null||i.getType().isAir())return;e.setCancelled(true);if(i.getAmount()!=1){msg(p,"incompatible");return;}i=i.clone();ItemMeta m=i.getItemMeta();if(kind.equals("scroll")){if(!scrollTarget(i)){msg(p,"incompatible");return;}if(num(i,"shield",0)>0){msg(p,"already-protected");return;}put(m,"shield",1);refresh(i,m);e.setCurrentItem(i);consume(e,cursor);msg(p,"protected");return;}String id=str(cursor,"id");int n=num(cursor,"level",0);if(!IDS.contains(id)||!enabled(id)||n<1||n>max(id)||!compatible(i,id)){msg(p,"incompatible");return;}if(num(i,"enchant_"+id,0)>=n){msg(p,"existing");return;}double a=prob(cursor,"success"),b=prob(cursor,"failure"),c=prob(cursor,"destroy");if(!valid(a,b,c)){msg(p,"invalid");return;}double r=ThreadLocalRandom.current().nextDouble(100);consume(e,cursor);if(r<a){put(m,"enchant_"+id,n);refresh(i,m);e.setCurrentItem(i);msg(p,"success");}else if(r<a+b){msg(p,"failure");}else if(num(i,"shield",0)>0){m.getPersistentDataContainer().remove(key("shield"));refresh(i,m);e.setCurrentItem(i);msg(p,"saved-by-scroll");}else{e.setCurrentItem(null);msg(p,"destruction");}}
@@ -122,8 +128,77 @@ public final class Enchants extends JavaPlugin implements Listener, TabExecutor 
     // Optional WorldGuard integration via reflection; no hard dependency.
     private boolean regionAllowed(Player p,Location at){if(!Bukkit.getPluginManager().isPluginEnabled("WorldGuard"))return true;try{Class<?> wg=Class.forName("com.sk89q.worldguard.WorldGuard"),adapter=Class.forName("com.sk89q.worldedit.bukkit.BukkitAdapter"),weLoc=Class.forName("com.sk89q.worldedit.util.Location"),rp=Class.forName("com.sk89q.worldguard.protection.association.RegionAssociable"),flag=Class.forName("com.sk89q.worldguard.protection.flags.StateFlag");Object instance=wg.getMethod("getInstance").invoke(null),platform=wg.getMethod("getPlatform").invoke(instance),container=platform.getClass().getMethod("getRegionContainer").invoke(platform),query=container.getClass().getMethod("createQuery").invoke(container),loc=adapter.getMethod("adapt",Location.class).invoke(null,at);Object regions=query.getClass().getMethod("getApplicableRegions",weLoc).invoke(query,loc);for(Object region:(Iterable<?>)regions){String name=(String)region.getClass().getMethod("getId").invoke(region);if(getConfig().getStringList(path("saltodevuelo")+"blocked-regions").contains(name))return false;}Object registry=wg.getMethod("getFlagRegistry").invoke(instance);Object glide=registry.getClass().getMethod("get",String.class).invoke(registry,"glide");if(glide==null||!flag.isInstance(glide))return true;Class<?> plugin=Class.forName("com.sk89q.worldguard.bukkit.WorldGuardPlugin");Object local=plugin.getMethod("wrapPlayer",Player.class).invoke(plugin.getMethod("inst").invoke(null),p);Object arr=java.lang.reflect.Array.newInstance(flag,1);java.lang.reflect.Array.set(arr,0,glide);Object state=query.getClass().getMethod("queryState",weLoc,rp,arr.getClass()).invoke(query,loc,local,arr);return state==null||!state.toString().equals("DENY");}catch(Exception ex){return false;}}
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void teleport(PlayerTeleportEvent e){launching.remove(e.getPlayer().getUniqueId());}
-    @EventHandler public void quit(PlayerQuitEvent e){launching.remove(e.getPlayer().getUniqueId());}
+    @EventHandler public void quit(PlayerQuitEvent e){launching.remove(e.getPlayer().getUniqueId());frost.remove(e.getPlayer().getUniqueId());frost.values().removeIf(f->f.attacker.equals(e.getPlayer().getUniqueId()));}
+
+    // Merge only missing keys, never overwrite existing settings or item data.
+    private void mergeNewDefaults(){
+        var c=getConfig(); var defaults=c.getDefaults();
+        if(defaults==null)return;
+        boolean changed=false;
+        for(String k:defaults.getKeys(true)){
+            if(defaults.isConfigurationSection(k))continue;
+            if(!c.contains(k,true)){c.set(k,defaults.get(k));changed=true;}
+        }
+        if(changed)saveConfig();
+    }
+    private static final class Frost {
+        final LivingEntity target; UUID attacker; int level; long end,next;
+        Frost(LivingEntity target, UUID attacker,int level,long end,long next){this.target=target;this.attacker=attacker;this.level=level;this.end=end;this.next=next;}
+    }
+    private final Map<UUID,Frost> frost=new HashMap<>();
+    private long frostClock=0;
+    private String combatText(String text,Player attacker,LivingEntity victim,int level,long seconds){
+        return text.replace("{attacker}",attacker.getName()).replace("{victim}",victim.getName()).replace("{roman}",roman(level)).replace("{time}",Long.toString(seconds));
+    }
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void frostHit(EntityDamageByEntityEvent e){
+        if(!(e.getDamager() instanceof Player p)||!(e.getEntity() instanceof LivingEntity victim)||e.getFinalDamage()<=0||e.getCause()!=org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK||!enabled("golpehelado")||!worldAllowed(p,"golpehelado"))return;
+        ItemStack sword=p.getInventory().getItemInMainHand();int level=num(sword,"enchant_golpehelado",0);
+        if(level<1||level>3||!compatible(sword,"golpehelado"))return;
+        String base=path("golpehelado"); long duration=Math.max(1,Math.min(120,getConfig().getLong(base+"levels."+level+".duration",level*4)))*20;
+        UUID id=victim.getUniqueId();Frost previous=frost.get(id);long end=frostClock+duration;
+        if(previous==null){frost.put(id,new Frost(victim,p.getUniqueId(),level,end,frostClock+20));}
+        else if(end>=previous.end){previous.end=end;previous.level=level;previous.attacker=p.getUniqueId();}
+        if(getConfig().getBoolean(base+"attacker-actionbar",true))p.sendActionBar(component(combatText(cfg(base+"attacker-message"),p,victim,level,duration/20)));
+    }
+    private void tickFrost(){
+        frostClock++;
+        for(Frost f:new ArrayList<>(frost.values())){
+            LivingEntity target=f.target;UUID id=target.getUniqueId();
+            Player attacker=Bukkit.getPlayer(f.attacker);String base=path("golpehelado");
+            if(frostClock>=f.end||!enabled("golpehelado")||!target.isValid()||target.isDead()||attacker==null||!attacker.isOnline()||!attacker.getWorld().equals(target.getWorld())||!worldAllowed(attacker,"golpehelado")||getConfig().getStringList(base+"blocked-worlds").contains(target.getWorld().getName())){frost.remove(id,f);continue;}
+            if(frostClock%5==0){
+                try{target.getWorld().spawnParticle(Particle.valueOf(cfg(base+"particle")),target.getLocation().add(0,target.getHeight()/2,0),Math.max(0,Math.min(30,getConfig().getInt(base+"particle-count",5))),0.35,0.5,0.35,0.01);}catch(IllegalArgumentException ignored){}
+                if(target instanceof Player victim&&getConfig().getBoolean(base+"victim-actionbar",true))victim.sendActionBar(component(combatText(cfg(base+"victim-message"),attacker,target,f.level,(f.end-frostClock+19)/20)));
+            }
+            if(frostClock>=f.next){
+                f.next=frostClock+20;
+                double damage=getConfig().getDouble(base+"levels."+f.level+".damage",1.0);
+                if(Double.isFinite(damage)&&damage>0){
+                    // Native FREEZE damage with player attribution; no freeze ticks, slowness or manual health changes.
+                    target.damage(Math.min(100,damage),DamageSource.builder(DamageType.FREEZE).withCausingEntity(attacker).withDirectEntity(attacker).build());
+                }
+            }
+        }
+    }
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void clearFrostOnDeath(EntityDeathEvent e){frost.remove(e.getEntity().getUniqueId());}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void decapitate(PlayerDeathEvent e){
+        Player victim=e.getEntity();
+        if(!enabled("decapitador")||!(e.getDamageSource().getDirectEntity() instanceof Player killer)||killer.equals(victim)||!worldAllowed(killer,"decapitador"))return;
+        if(e.getDamageSource().getDamageType()!=DamageType.PLAYER_ATTACK)return;
+        ItemStack sword=killer.getInventory().getItemInMainHand();int level=num(sword,"enchant_decapitador",0);
+        if(level<1||level>4||!compatible(sword,"decapitador"))return;
+        String base=path("decapitador");double chance=getConfig().getDouble(base+"levels."+level+".chance",level*25.0);
+        if(!Double.isFinite(chance)||ThreadLocalRandom.current().nextDouble(100)>=chance)return;
+        ItemStack head=new ItemStack(Material.PLAYER_HEAD);SkullMeta meta=(SkullMeta)head.getItemMeta();
+        meta.setPlayerProfile(victim.getPlayerProfile());
+        meta.displayName(component(combatText(cfg(base+"head-name"),killer,victim,level,0)));
+        meta.lore(getConfig().getStringList(base+"head-lore").stream().map(line->component(combatText(line,killer,victim,level,0))).toList());
+        head.setItemMeta(meta);e.getDrops().add(head);
+    }
     private void give(Player p,ItemStack item,int count){while(count>0){ItemStack stack=item.clone();int n=Math.min(count,stack.getMaxStackSize());stack.setAmount(n);p.getInventory().addItem(stack).values().forEach(i->p.getWorld().dropItemNaturally(p.getLocation(),i));count-=n;}}
-    @Override public boolean onCommand(CommandSender s,Command cmd,String label,String[] a){if(s instanceof Player p&&!p.isOp()){msg(s,"denied");return true;}if(a.length==0){msg(s,"usage");return true;}try{switch(a[0].toLowerCase(Locale.ROOT)){case "reload"->{reloadConfig();msg(s,"saved");}case "list"->msg(s,"list");case "give"->{if(a.length!=5)throw new IllegalArgumentException();Player p=Bukkit.getPlayerExact(a[1]);String id=a[2].toLowerCase(Locale.ROOT);int n=Integer.parseInt(a[3]),count=Integer.parseInt(a[4]);if(p==null||!IDS.contains(id)||n<1||n>max(id)||count<1||count>2304)throw new IllegalArgumentException();double x=getConfig().getDouble("book.success"),y=getConfig().getDouble("book.failure"),z=getConfig().getDouble("book.destroy");if(!valid(x,y,z))throw new IllegalArgumentException();give(p,book(id,n,x,y,z),count);msg(s,"given");}case "pergamino"->{if(a.length==4&&a[1].equalsIgnoreCase("give")){Player p=Bukkit.getPlayerExact(a[2]);int count=Integer.parseInt(a[3]);if(p==null||count<1||count>2304)throw new IllegalArgumentException();give(p,scroll(),count);msg(s,"given");}else if(a.length==2&&a[1].equalsIgnoreCase("remove")&&s instanceof Player p){ItemStack i=p.getInventory().getItemInMainHand();if(num(i,"shield",0)==0)throw new IllegalArgumentException();ItemMeta m=i.getItemMeta();m.getPersistentDataContainer().remove(key("shield"));refresh(i,m);msg(s,"saved");}else throw new IllegalArgumentException();}case "porcentajes","exito","fallo","destruccion","reset"->{if(!(s instanceof Player p)){msg(s,"hand");return true;}ItemStack i=p.getInventory().getItemInMainHand();if(!str(i,"kind").equals("book")){msg(s,"hand");return true;}double x=prob(i,"success"),y=prob(i,"failure"),z=prob(i,"destroy");switch(a[0].toLowerCase(Locale.ROOT)){case "reset"->{x=100;y=0;z=0;}case "porcentajes"->{if(a.length!=4)throw new IllegalArgumentException();x=Double.parseDouble(a[1]);y=Double.parseDouble(a[2]);z=Double.parseDouble(a[3]);}case "exito"->{if(a.length!=2)throw new IllegalArgumentException();x=Double.parseDouble(a[1]);y=100-x-z;}case "fallo"->{if(a.length!=2)throw new IllegalArgumentException();y=Double.parseDouble(a[1]);x=100-y-z;}case "destruccion"->{if(a.length!=2)throw new IllegalArgumentException();z=Double.parseDouble(a[1]);x=100-y-z;}}if(!valid(x,y,z))throw new IllegalArgumentException();ItemStack updated=book(str(i,"id"),num(i,"level",1),x,y,z);updated.setAmount(i.getAmount());p.getInventory().setItemInMainHand(updated);msg(s,"saved");}default->msg(s,"usage");}}catch(IllegalArgumentException ex){msg(s,"invalid");}return true;}
-    @Override public List<String> onTabComplete(CommandSender s,Command c,String alias,String[] a){if(s instanceof Player p&&!p.isOp())return List.of();List<String> v=List.of();if(a.length==1)v=List.of("give","pergamino","porcentajes","exito","fallo","destruccion","reset","reload","list");else if(a[0].equalsIgnoreCase("give")){if(a.length==2)v=Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();if(a.length==3)v=IDS;if(a.length==4&&IDS.contains(a[2]))v=a[2].equals("3x3")?List.of("1","2","3","4"):List.of("1","2","3");if(a.length==5)v=List.of("1","5","10");}else if(a[0].equalsIgnoreCase("pergamino")){if(a.length==2)v=List.of("give","remove");if(a.length==3&&a[1].equals("give"))v=Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();if(a.length==4&&a[1].equals("give"))v=List.of("1","5","10");}else if(a.length>1)v=List.of("0","5","20","25","50","75","100");String prefix=a[a.length-1].toLowerCase(Locale.ROOT);return v.stream().filter(x->x.toLowerCase(Locale.ROOT).startsWith(prefix)).toList();}
+    @Override public boolean onCommand(CommandSender s,Command cmd,String label,String[] a){if(s instanceof Player p&&!p.isOp()){msg(s,"denied");return true;}if(a.length==0){msg(s,"usage");return true;}try{switch(a[0].toLowerCase(Locale.ROOT)){case "reload"->{reloadConfig();mergeNewDefaults();msg(s,"saved");}case "list"->msg(s,"list");case "give"->{if(a.length!=5)throw new IllegalArgumentException();Player p=Bukkit.getPlayerExact(a[1]);String id=a[2].toLowerCase(Locale.ROOT);int n=Integer.parseInt(a[3]),count=Integer.parseInt(a[4]);if(p==null||!IDS.contains(id)||n<1||n>max(id)||count<1||count>2304)throw new IllegalArgumentException();double x=getConfig().getDouble("book.success"),y=getConfig().getDouble("book.failure"),z=getConfig().getDouble("book.destroy");if(!valid(x,y,z))throw new IllegalArgumentException();give(p,book(id,n,x,y,z),count);msg(s,"given");}case "pergamino"->{if(a.length==4&&a[1].equalsIgnoreCase("give")){Player p=Bukkit.getPlayerExact(a[2]);int count=Integer.parseInt(a[3]);if(p==null||count<1||count>2304)throw new IllegalArgumentException();give(p,scroll(),count);msg(s,"given");}else if(a.length==2&&a[1].equalsIgnoreCase("remove")&&s instanceof Player p){ItemStack i=p.getInventory().getItemInMainHand();if(num(i,"shield",0)==0)throw new IllegalArgumentException();ItemMeta m=i.getItemMeta();m.getPersistentDataContainer().remove(key("shield"));refresh(i,m);msg(s,"saved");}else throw new IllegalArgumentException();}case "porcentajes","exito","fallo","destruccion","reset"->{if(!(s instanceof Player p)){msg(s,"hand");return true;}ItemStack i=p.getInventory().getItemInMainHand();if(!str(i,"kind").equals("book")){msg(s,"hand");return true;}double x=prob(i,"success"),y=prob(i,"failure"),z=prob(i,"destroy");switch(a[0].toLowerCase(Locale.ROOT)){case "reset"->{x=100;y=0;z=0;}case "porcentajes"->{if(a.length!=4)throw new IllegalArgumentException();x=Double.parseDouble(a[1]);y=Double.parseDouble(a[2]);z=Double.parseDouble(a[3]);}case "exito"->{if(a.length!=2)throw new IllegalArgumentException();x=Double.parseDouble(a[1]);y=100-x-z;}case "fallo"->{if(a.length!=2)throw new IllegalArgumentException();y=Double.parseDouble(a[1]);x=100-y-z;}case "destruccion"->{if(a.length!=2)throw new IllegalArgumentException();z=Double.parseDouble(a[1]);x=100-y-z;}}if(!valid(x,y,z))throw new IllegalArgumentException();ItemStack updated=book(str(i,"id"),num(i,"level",1),x,y,z);updated.setAmount(i.getAmount());p.getInventory().setItemInMainHand(updated);msg(s,"saved");}default->msg(s,"usage");}}catch(IllegalArgumentException ex){msg(s,"invalid");}return true;}
+    @Override public List<String> onTabComplete(CommandSender s,Command c,String alias,String[] a){if(s instanceof Player p&&!p.isOp())return List.of();List<String> v=List.of();if(a.length==1)v=List.of("give","pergamino","porcentajes","exito","fallo","destruccion","reset","reload","list");else if(a[0].equalsIgnoreCase("give")){if(a.length==2)v=Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();if(a.length==3)v=IDS;if(a.length==4&&IDS.contains(a[2]))v=max(a[2])==4?List.of("1","2","3","4"):List.of("1","2","3");if(a.length==5)v=List.of("1","5","10");}else if(a[0].equalsIgnoreCase("pergamino")){if(a.length==2)v=List.of("give","remove");if(a.length==3&&a[1].equals("give"))v=Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();if(a.length==4&&a[1].equals("give"))v=List.of("1","5","10");}else if(a.length>1)v=List.of("0","5","20","25","50","75","100");String prefix=a[a.length-1].toLowerCase(Locale.ROOT);return v.stream().filter(x->x.toLowerCase(Locale.ROOT).startsWith(prefix)).toList();}
 }

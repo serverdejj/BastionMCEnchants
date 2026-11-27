@@ -56,10 +56,44 @@ enchants:
       '4': {chance: 100}
     blocked-worlds: []
     blocked-materials: [BEDROCK, BARRIER, SPAWNER, TRIAL_SPAWNER, VAULT, END_PORTAL_FRAME, REINFORCED_DEEPSLATE]
+  golpehelado:
+    enabled: true
+    name: 'Golpe Helado'
+    description: 'Inflige daño de hipotermia sin ralentizar.'
+    target: Espadas
+    applied-lore: '&#83E6FF{enchant} {roman}'
+    detail: 'Duración: {duration}s | Daño por segundo: {damage} HP'
+    levels:
+      '1': {duration: 4, damage: 1.0}
+      '2': {duration: 8, damage: 1.0}
+      '3': {duration: 12, damage: 1.0}
+    blocked-worlds: []
+    particle: SNOWFLAKE
+    particle-count: 5
+    victim-actionbar: true
+    attacker-actionbar: true
+    victim-message: '&#83E6FF&l❄ HIPOTERMIA {roman} &f{time}s'
+    attacker-message: '&#83E6FF❄ Golpe Helado {roman} &7» &f{victim}'
+  decapitador:
+    enabled: true
+    name: 'Decapitador'
+    description: 'Posibilidad de obtener la cabeza de un jugador al matarlo.'
+    target: Espadas
+    applied-lore: '&c{enchant} {roman}'
+    detail: 'Probabilidad: {chance}%'
+    levels:
+      '1': {chance: 25}
+      '2': {chance: 50}
+      '3': {chance: 75}
+      '4': {chance: 100}
+    blocked-worlds: []
+    head-name: '&6Cabeza de {victim}'
+    head-lore:
+      - '&7Matado por &c{attacker}'
 messages:
   prefix: '&#F3CC25&lBASTION MC &8» &r'
   denied: '&cNo tienes permiso.'
-  usage: '&e/enchants give <jugador> <saltodevuelo|3x3> <nivel> <cantidad> | pergamino give <jugador> <cantidad> | porcentajes <éxito> <fallo> <destrucción> | exito/fallo/destruccion <porcentaje> | reset | reload | list'
+  usage: '&e/enchants give <jugador> <saltodevuelo|3x3|golpehelado|decapitador> <nivel> <cantidad> | pergamino give <jugador> <cantidad> | porcentajes <éxito> <fallo> <destrucción> | exito/fallo/destruccion <porcentaje> | reset | reload | list'
   invalid: '&cArgumentos inválidos. Los porcentajes deben sumar 100.'
   hand: '&cSostén un libro personalizado.'
   given: '&aObjetos entregados.'
@@ -75,4 +109,4 @@ messages:
   cooldown: '&cSalto de Vuelo disponible en &e{time}'
   ready: '&a✔ ¡Salto de Vuelo disponible!'
   blocked: '&cNo puedes usar Salto de Vuelo aquí.'
-  list: '&eSalto de Vuelo I–III, 3x3 I–IV'
+  list: '&eSalto de Vuelo I–III, 3x3 I–IV, Golpe Helado I–III, Decapitador I–IV'

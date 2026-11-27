@@ -1,5 +1,5 @@
 name: BastionMCEnchants
-version: 1.0.4
+version: 1.0.5
 main: lat.bastionmc.enchants.Enchants
 api-version: '1.21.11'
 softdepend: [WorldGuard, BastionMCProtections, BastionMCMines]
