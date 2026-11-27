@@ -1,0 +1,77 @@
+book:
+  material: ENCHANTED_BOOK
+  glow: true
+  name: '&6{enchant} {roman}'
+  lore:
+    - '&7{description}'
+    - '&e{detail}'
+    - ''
+    - '&aÉxito: {success}%'
+    - '&eFallo: {failure}%'
+    - '&cDestrucción: {destroy}%'
+    - ''
+    - '&7Aplicable a: {target}'
+    - '&eArrastra este libro sobre tu equipamiento.'
+  success: 100
+  failure: 0
+  destroy: 0
+scroll:
+  material: PAPER
+  glow: true
+  name: '&6Pergamino de Protección'
+  lore:
+    - '&7Protege contra una destrucción.'
+    - '&eArrastra sobre tu equipamiento.'
+  applied-lore: '&a✔ OBJETO PROTEGIDO'
+enchants:
+  saltodevuelo:
+    enabled: true
+    name: 'Salto de Vuelo'
+    description: 'Impúlsate hacia el cielo y comienza a planear.'
+    target: Elytras
+    applied-lore: '&d{enchant} {roman}'
+    detail: 'Altura: {height} bloques | Cooldown: {cooldown}s'
+    levels:
+      '1': {height: 10, cooldown: 300}
+      '2': {height: 15, cooldown: 300}
+      '3': {height: 20, cooldown: 300}
+    blocked-worlds: []
+    blocked-regions: []
+    actionbar: true
+    ready-notice: true
+    sound: ENTITY_FIREWORK_ROCKET_LAUNCH
+    particle: CLOUD
+  '3x3':
+    enabled: true
+    name: '3x3'
+    description: 'Permite minar en un área de 3x3.'
+    target: Picos
+    applied-lore: '&d{enchant} {roman}'
+    detail: 'Probabilidad de activación: {chance}%'
+    levels:
+      '1': {chance: 25}
+      '2': {chance: 50}
+      '3': {chance: 75}
+      '4': {chance: 100}
+    blocked-worlds: []
+    blocked-materials: [BEDROCK, BARRIER, SPAWNER, TRIAL_SPAWNER, VAULT, END_PORTAL_FRAME, REINFORCED_DEEPSLATE]
+messages:
+  prefix: '&#F3CC25&lBASTION MC &8» &r'
+  denied: '&cNo tienes permiso.'
+  usage: '&e/enchants give <jugador> <saltodevuelo|3x3> <nivel> <cantidad> | pergamino give <jugador> <cantidad> | porcentajes <éxito> <fallo> <destrucción> | exito/fallo/destruccion <porcentaje> | reset | reload | list'
+  invalid: '&cArgumentos inválidos. Los porcentajes deben sumar 100.'
+  hand: '&cSostén un libro personalizado.'
+  given: '&aObjetos entregados.'
+  saved: '&aCambios guardados.'
+  incompatible: '&cEste objeto no es compatible.'
+  existing: '&cYa tiene ese nivel o uno superior.'
+  protected: '&aPergamino aplicado.'
+  already-protected: '&cEste objeto ya está protegido.'
+  success: '&aEncantamiento aplicado.'
+  failure: '&eEl libro se ha perdido.'
+  destruction: '&cEl objeto y el libro se han destruido.'
+  saved-by-scroll: '&eEl pergamino ha salvado tu objeto.'
+  cooldown: '&cSalto de Vuelo disponible en &e{time}'
+  ready: '&a✔ ¡Salto de Vuelo disponible!'
+  blocked: '&cNo puedes usar Salto de Vuelo aquí.'
+  list: '&eSalto de Vuelo I–III, 3x3 I–IV'

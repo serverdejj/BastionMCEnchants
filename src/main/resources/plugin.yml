@@ -1,0 +1,12 @@
+name: BastionMCEnchants
+version: 1.0.0
+main: lat.bastionmc.enchants.Enchants
+api-version: '1.21.11'
+softdepend: [WorldGuard, BastionMCProtections, BastionMCMines]
+commands:
+  enchants:
+    description: Administración de encantamientos personalizados
+    permission: bastionenchants.admin
+permissions:
+  bastionenchants.admin:
+    default: op
