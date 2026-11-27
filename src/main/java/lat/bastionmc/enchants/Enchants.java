@@ -70,6 +70,10 @@ public final class Enchants extends JavaPlugin implements Listener, TabExecutor 
         int axis=y>=x&&y>=z?1:x>=z?0:2;
         if(face!=null){if(face.getModY()!=0)axis=1;else if(face.getModX()!=0)axis=0;else if(face.getModZ()!=0)axis=2;}
         final int plane=axis;
+        // Mine inward from the struck face, never behind the exposed surface.
+        final int inward=face!=null && (plane==0?face.getModX():plane==1?face.getModY():face.getModZ())!=0
+                ? -(plane==0?face.getModX():plane==1?face.getModY():face.getModZ())
+                : (plane==0?look.getX():plane==1?look.getY():look.getZ())>=0?1:-1;
         if(getConfig().getBoolean(path("3x3")+"debug",false))getLogger().info("3x3 centro="+center.getX()+","+center.getY()+","+center.getZ()+" cara="+face+" plano="+plane);
         final int slot=p.getInventory().getHeldItemSlot();
         final Material toolType=tool.getType();
@@ -81,13 +85,15 @@ public final class Enchants extends JavaPlugin implements Listener, TabExecutor 
             area.add(center);
             boolean debug=getConfig().getBoolean(path("3x3")+"debug",false);
             try {
-                for(int a=-1;a<=1;a++) for(int b=-1;b<=1;b++) {
-                    if(a==0&&b==0)continue;
+                layers: for(int depth=0;depth<3;depth++) for(int a=-1;a<=1;a++) for(int b=-1;b<=1;b++) {
+                    if(depth==0&&a==0&&b==0)continue;
                     ItemStack current=p.getInventory().getItemInMainHand();
                     // Other plugins may update item statistics and lore on each break.
                     // Check the held slot, material and enchantment, not mutable metadata.
-                    if(p.getInventory().getHeldItemSlot()!=slot||current.getType()!=toolType||num(current,"enchant_3x3",0)!=n)break;
-                    Block block=plane==0?center.getRelative(0,a,b):plane==1?center.getRelative(a,0,b):center.getRelative(a,b,0);
+                    if(p.getInventory().getHeldItemSlot()!=slot||current.getType()!=toolType||num(current,"enchant_3x3",0)!=n)break layers;
+                    int d=depth*inward;
+                    Block block=plane==0?center.getRelative(d,a,b):plane==1?center.getRelative(a,d,b):center.getRelative(a,b,d);
+                    if(block.getY()<block.getWorld().getMinHeight()||block.getY()>=block.getWorld().getMaxHeight()||!block.getWorld().isChunkLoaded(block.getX()>>4,block.getZ()>>4)){skipped++;continue;}
                     area.add(block);
                     Material before=block.getType();
                     if(!minable(block,current)){skipped++;if(debug)getLogger().info("3x3 omitido: "+block.getLocation()+" "+before);continue;}
@@ -105,7 +111,7 @@ public final class Enchants extends JavaPlugin implements Listener, TabExecutor 
                         if(debug)getLogger().info("3x3 verificacion "+block.getX()+","+block.getY()+","+block.getZ()+" estado="+block.getType());
                     }
                 });
-                if(debug)getLogger().info("3x3 "+p.getName()+" plano="+plane+" adicionales rotos="+broken+" omitidos="+skipped+" rechazados="+rejected);
+                if(debug)getLogger().info("3x3 "+p.getName()+" plano="+plane+" profundidad=3 direccion="+inward+" adicionales rotos="+broken+" omitidos="+skipped+" rechazados="+rejected);
             }
         });
     }

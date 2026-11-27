@@ -45,7 +45,7 @@ enchants:
     enabled: true
     name: '3x3'
     debug: false
-    description: 'Permite minar en un área de 3x3.'
+    description: 'Permite minar en un volumen de 3x3x3 (27 bloques).'
     target: Picos
     applied-lore: '&d{enchant} {roman}'
     detail: 'Probabilidad de activación: {chance}%'

@@ -1,4 +1,4 @@
-# BastionMCEnchants 1.0.0
+# BastionMCEnchants 1.0.4
 Proyecto Java 21 para Purpur/Paper 1.21.11. Primera versión de pruebas.
 
 ## Compilación
@@ -33,3 +33,6 @@ Código fuente revisado estáticamente; no compilado ni probado en un servidor p
 
 ### 1.0.3
 Filtro vanilla MINEABLE_PICKAXE para centro y vecinos, conserva herramienta adecuada y exclusiones. Diagnóstico por coordenada y estado real, resincronización de bloques con el cliente al tick siguiente. No modifica vuelo. No compilado ni probado en servidor.
+
+### 1.0.4
+3 capas hacia el interior de la cara minada, 26 bloques adicionales como máximo. Conserva filtros, eventos y desgaste vanilla. Actualizar opcionalmente la descripción del libro en config.yml. No modifica vuelo.
