@@ -30,3 +30,6 @@ Si se sostiene una pila de libros idénticos, se actualiza la pila completa. Sep
 
 ## Estado
 Código fuente revisado estáticamente; no compilado ni probado en un servidor por falta de Maven y acceso al repositorio Paper en el entorno de creación. Validar el build y realizar las pruebas antes de producción.
+
+### 1.0.3
+Filtro vanilla MINEABLE_PICKAXE para centro y vecinos, conserva herramienta adecuada y exclusiones. Diagnóstico por coordenada y estado real, resincronización de bloques con el cliente al tick siguiente. No modifica vuelo. No compilado ni probado en servidor.
