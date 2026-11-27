@@ -69,7 +69,32 @@ public final class Enchants extends JavaPlugin implements Listener, TabExecutor 
         double x=Math.abs(look.getX()),y=Math.abs(look.getY()),z=Math.abs(look.getZ());
         int axis=y>=x&&y>=z?1:x>=z?0:2;
         if(face!=null){if(face.getModY()!=0)axis=1;else if(face.getModX()!=0)axis=0;else if(face.getModZ()!=0)axis=2;}
-        final int plane=axis;int slot=p.getInventory().getHeldItemSlot();ItemStack identity=tool.clone();if(identity.getItemMeta() instanceof Damageable d){d.setDamage(0);identity.setItemMeta(d);}Bukkit.getScheduler().runTask(this,()->{if(!p.isOnline()||p.isDead()||!p.getWorld().equals(center.getWorld())||p.getLocation().distanceSquared(center.getLocation())>100||p.getInventory().getHeldItemSlot()!=slot||!center.isEmpty())return;mining.add(u);try{for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){if(a==0&&b==0)continue;ItemStack current=p.getInventory().getItemInMainHand();ItemStack check=current.clone();if(check.getItemMeta() instanceof Damageable d){d.setDamage(0);check.setItemMeta(d);}if(!identity.isSimilar(check))return;Block block=plane==0?center.getRelative(0,a,b):plane==1?center.getRelative(a,0,b):center.getRelative(a,b,0);if(minable(block,current))p.breakBlock(block);}}finally{mining.remove(u);}});}
+        final int plane=axis;
+        final int slot=p.getInventory().getHeldItemSlot();
+        final Material toolType=tool.getType();
+        Bukkit.getScheduler().runTask(this,()->{
+            if(!p.isOnline()||p.isDead()||!p.getWorld().equals(center.getWorld())||p.getLocation().distanceSquared(center.getLocation())>100||p.getInventory().getHeldItemSlot()!=slot||!center.isEmpty())return;
+            mining.add(u);
+            int broken=0, skipped=0, rejected=0;
+            boolean debug=getConfig().getBoolean(path("3x3")+"debug",false);
+            try {
+                for(int a=-1;a<=1;a++) for(int b=-1;b<=1;b++) {
+                    if(a==0&&b==0)continue;
+                    ItemStack current=p.getInventory().getItemInMainHand();
+                    // Other plugins may update item statistics and lore on each break.
+                    // Check the held slot, material and enchantment, not mutable metadata.
+                    if(p.getInventory().getHeldItemSlot()!=slot||current.getType()!=toolType||num(current,"enchant_3x3",0)!=n)break;
+                    Block block=plane==0?center.getRelative(0,a,b):plane==1?center.getRelative(a,0,b):center.getRelative(a,b,0);
+                    Material before=block.getType();
+                    if(!minable(block,current)){skipped++;if(debug)getLogger().info("3x3 omitido: "+block.getLocation()+" "+before);continue;}
+                    if(p.breakBlock(block)){broken++;}else{rejected++;if(debug)getLogger().info("3x3 rechazado por breakBlock: "+block.getLocation()+" "+before);}
+                }
+            } finally {
+                mining.remove(u);
+                if(debug)getLogger().info("3x3 "+p.getName()+" plano="+plane+" adicionales rotos="+broken+" omitidos="+skipped+" rechazados="+rejected);
+            }
+        });
+    }
     private boolean minable(Block b,ItemStack tool){return !b.isEmpty()&&!b.isLiquid()&&!(b.getState() instanceof org.bukkit.block.TileState)&&!getConfig().getStringList(path("3x3")+"blocked-materials").contains(b.getType().name())&&b.getType().getHardness()>=0&&b.isPreferredTool(tool);}
     private boolean wings(Player p){ItemStack i=p.getInventory().getChestplate();return i!=null&&i.getType()==Material.ELYTRA&&num(i,"enchant_saltodevuelo",0)>0&&(!(i.getItemMeta() instanceof Damageable d)||d.getDamage()<i.getType().getMaxDurability()-1);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void jump(PlayerJumpEvent e){Player p=e.getPlayer();UUID id=p.getUniqueId();if(!p.isSneaking()||!wings(p)||!enabled("saltodevuelo")||p.isFlying()||p.isGliding()||p.isInsideVehicle()||p.isInWater()||p.getGameMode()!=GameMode.SURVIVAL||launching.contains(id))return;if(!worldAllowed(p,"saltodevuelo")||!regionAllowed(p,p.getLocation())){msg(p,"blocked");return;}long now=System.currentTimeMillis(),until=cooldowns.getOrDefault(id,0L);if(until>now){if(getConfig().getBoolean(path("saltodevuelo")+"actionbar")){long s=(until-now+999)/1000;p.sendActionBar(component(cfg("messages.cooldown").replace("{time}",String.format("%02d:%02d",s/60,s%60))));}return;}int n=num(p.getInventory().getChestplate(),"enchant_saltodevuelo",0);if(n>3)return;var glideCheck=new org.bukkit.event.entity.EntityToggleGlideEvent(p,true);Bukkit.getPluginManager().callEvent(glideCheck);if(glideCheck.isCancelled()){msg(p,"blocked");return;}String l=path("saltodevuelo")+"levels."+n+".";double height=Math.max(1,Math.min(64,getConfig().getDouble(l+"height")));long seconds=Math.max(0,getConfig().getLong(l+"cooldown"));double goal=e.getFrom().getY()+height;World world=p.getWorld();Location start=p.getLocation();cooldowns.put(id,now+seconds*1000);saveCooldowns();launching.add(id);try{p.playSound(p.getLocation(),Sound.valueOf(cfg(path("saltodevuelo")+"sound")),1,1);}catch(Exception ignored){}p.setVelocity(new Vector(0,0.8,0));new BukkitRunnable(){int ticks=0;void stop(){launching.remove(id);cancel();}public void run(){if(!launching.contains(id)||!p.isOnline()||p.isDead()||!p.getWorld().equals(world)||!wings(p)||p.isInsideVehicle()||p.isFlying()||ticks++>100||p.getLocation().distanceSquared(start)>Math.pow(height+8,2)){stop();return;}Location at=p.getLocation();double remaining=goal-at.getY();if(remaining<=0.15){p.setVelocity(new Vector(0,0,0));p.setGliding(true);stop();return;}double step=Math.min(0.85,remaining);Location next=at.clone().add(0,step+0.15,0);if(!regionAllowed(p,next)||!clearAbove(p,step)){p.setVelocity(new Vector(0,0,0));stop();return;}p.setFallDistance(0);p.setVelocity(new Vector(0,step,0));try{world.spawnParticle(Particle.valueOf(cfg(path("saltodevuelo")+"particle")),at,3,0.15,0.1,0.15,0);}catch(Exception ignored){}}}.runTaskTimer(this,1,1);}

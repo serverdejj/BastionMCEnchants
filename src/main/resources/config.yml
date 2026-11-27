@@ -44,6 +44,7 @@ enchants:
   '3x3':
     enabled: true
     name: '3x3'
+    debug: false
     description: 'Permite minar en un área de 3x3.'
     target: Picos
     applied-lore: '&d{enchant} {roman}'
