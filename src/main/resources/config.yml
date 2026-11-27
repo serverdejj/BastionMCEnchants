@@ -93,7 +93,7 @@ enchants:
 messages:
   prefix: '&#F3CC25&lBASTION MC &8» &r'
   denied: '&cNo tienes permiso.'
-  usage: '&e/enchants give <jugador> <saltodevuelo|3x3|golpehelado|decapitador> <nivel> <cantidad> | pergamino give <jugador> <cantidad> | porcentajes <éxito> <fallo> <destrucción> | exito/fallo/destruccion <porcentaje> | reset | reload | list'
+  usage: '&e/enchants give <jugador> <saltodevuelo|3x3|golpehelado|decapitador> <nivel> <cantidad> | pergamino give <jugador> <cantidad> | porcentajes <éxito> <fallo> <destrucción> | exito/fallo/destruccion <porcentaje> | reset | reload | list | lore'
   invalid: '&cArgumentos inválidos. Los porcentajes deben sumar 100.'
   hand: '&cSostén un libro personalizado.'
   given: '&aObjetos entregados.'

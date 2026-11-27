@@ -45,3 +45,6 @@ Filtro vanilla MINEABLE_PICKAXE para centro y vecinos, conserva herramienta adec
 - Decapitador: 25/50/75/100% al matar directamente a un jugador con espada. Añade una cabeza a los drops de muerte con el perfil de la víctima y el nombre del asesino. No se activa por hipotermia, proyectiles ni muertes ambientales. La skin depende del perfil disponible en el servidor.
 - Las nuevas claves YAML se agregan automáticamente sin sobrescribir valores existentes. Los mensajes de ayuda/lista antiguos personalizados se conservan.
 - La minería y el vuelo de v1.0.4 no se modificaron. Compilación y pruebas en servidor pendientes.
+
+## 1.0.6
+Golpe Helado: evita reactivación por daño propio, limpia ActionBar al finalizar. Lore personalizado al inicio; /enchants lore actualiza el objeto en mano (OP). Duraciones 4/8/12 s conservadas.
